@@ -1,0 +1,149 @@
+
+<style>
+  body { margin: 0; overflow: hidden; background: #87CEEB; }
+  #canvas { position: relative; width: 100%; height: 520px; background: linear-gradient(180deg, #87CEEB 0%, #98D8C8 60%, #7EC8A0 100%); overflow: hidden; border-radius: 12px; }
+  .alpaca { position: absolute; user-select: none; pointer-events: none; transition: transform 0.05s; }
+  .alpaca img { width: 72px; height: 72px; object-fit: contain; }
+  #title-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Courier New', monospace;
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 3px 3px 0 #c0392b, -2px -2px 0 #8e44ad, 2px -2px 0 #e67e22;
+    text-align: center;
+    white-space: nowrap;
+    z-index: 100;
+    background: rgba(0,0,0,0.35);
+    padding: 14px 22px;
+    border-radius: 14px;
+    letter-spacing: 1px;
+    border: 3px dashed rgba(255,255,255,0.6);
+    animation: textPulse 2s ease-in-out infinite;
+  }
+  @keyframes textPulse {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.05); }
+  }
+  .sun { position: absolute; top: 20px; right: 40px; width: 60px; height: 60px; background: #FFD700; border-radius: 50%; box-shadow: 0 0 30px #FFD700; animation: sunPulse 3s ease-in-out infinite; }
+  @keyframes sunPulse { 0%,100%{box-shadow:0 0 30px #FFD700;} 50%{box-shadow:0 0 60px #FFD700,0 0 90px #FFA500;} }
+  .cloud { position: absolute; background: white; border-radius: 50px; opacity: 0.85; animation: cloudMove linear infinite; }
+  @keyframes cloudMove { from { transform: translateX(-180px); } to { transform: translateX(780px); } }
+</style>
+
+<div id="canvas" aria-label="알파카들이 정신없이 뛰어다니는 사이트">
+  <div class="sun"></div>
+  <div class="cloud" style="width:120px;height:40px;top:50px;left:100px;animation-duration:28s;"></div>
+  <div class="cloud" style="width:80px;height:30px;top:30px;left:300px;animation-duration:38s;animation-delay:-12s;"></div>
+  <div class="cloud" style="width:100px;height:35px;top:70px;left:500px;animation-duration:45s;animation-delay:-25s;"></div>
+
+  <div id="title-text">ㅋㅋㅋ cute_alpaca?<br>It's... Many_CRAZY_alpacas</div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const W = () => canvas.clientWidth;
+const H = () => canvas.clientHeight;
+
+const ALPACA_IMGS = [
+  'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f999.svg',
+];
+
+const FALLBACK_SVG = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <ellipse cx="40" cy="55" rx="22" ry="18" fill="#F5E6C8" stroke="#B8860B" stroke-width="2"/>
+  <ellipse cx="40" cy="30" rx="14" ry="16" fill="#F5E6C8" stroke="#B8860B" stroke-width="2"/>
+  <ellipse cx="40" cy="17" rx="8" ry="10" fill="#F5E6C8" stroke="#B8860B" stroke-width="2"/>
+  <ellipse cx="34" cy="12" rx="4" ry="7" fill="#F5E6C8" stroke="#B8860B" stroke-width="2"/>
+  <ellipse cx="46" cy="12" rx="4" ry="7" fill="#F5E6C8" stroke="#B8860B" stroke-width="2"/>
+  <circle cx="37" cy="18" r="2" fill="#333"/>
+  <circle cx="43" cy="18" r="2" fill="#333"/>
+  <ellipse cx="40" cy="23" rx="3" ry="2" fill="#FFAAA5"/>
+  <line x1="24" y1="60" x2="20" y2="78" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/>
+  <line x1="32" y1="62" x2="28" y2="79" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/>
+  <line x1="48" y1="62" x2="52" y2="79" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/>
+  <line x1="56" y1="60" x2="60" y2="78" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/>
+</svg>`)}`;
+
+const alpacas = [];
+const COUNT = 14;
+
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+function createAlpaca(index) {
+  const el = document.createElement('div');
+  el.className = 'alpaca';
+  el.style.zIndex = Math.floor(Math.random() * 10) + 1;
+
+  const img = document.createElement('img');
+  img.src = FALLBACK_SVG;
+  img.alt = 'alpaca';
+  img.style.width = Math.floor(randBetween(50, 95)) + 'px';
+  img.style.height = img.style.width;
+  img.draggable = false;
+  el.appendChild(img);
+  canvas.appendChild(el);
+
+  const size = parseInt(img.style.width);
+  const alpaca = {
+    el,
+    img,
+    x: randBetween(0, W() - size),
+    y: randBetween(0, H() - size - 40),
+    vx: randBetween(0.8, 4.5) * (Math.random() < 0.5 ? 1 : -1),
+    vy: randBetween(0.5, 3.5) * (Math.random() < 0.5 ? 1 : -1),
+    size,
+    wobble: 0,
+    wobbleSpeed: randBetween(0.05, 0.15),
+    rotDir: Math.random() < 0.5 ? 1 : -1,
+    speedMult: 1,
+    changeTimer: Math.floor(randBetween(60, 200)),
+  };
+
+  el.style.left = alpaca.x + 'px';
+  el.style.top = alpaca.y + 'px';
+  alpacas.push(alpaca);
+}
+
+for (let i = 0; i < COUNT; i++) createAlpaca(i);
+
+let frame = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  frame++;
+
+  const cw = W();
+  const ch = H();
+
+  for (const a of alpacas) {
+    a.changeTimer--;
+    if (a.changeTimer <= 0) {
+      a.vx = randBetween(0.8, 5) * (Math.random() < 0.5 ? 1 : -1);
+      a.vy = randBetween(0.5, 4) * (Math.random() < 0.5 ? 1 : -1);
+      a.changeTimer = Math.floor(randBetween(40, 180));
+      a.speedMult = randBetween(0.7, 2.2);
+    }
+
+    a.x += a.vx * a.speedMult;
+    a.y += a.vy * a.speedMult;
+
+    if (a.x < 0) { a.x = 0; a.vx = Math.abs(a.vx); }
+    if (a.x > cw - a.size) { a.x = cw - a.size; a.vx = -Math.abs(a.vx); }
+    if (a.y < 0) { a.y = 0; a.vy = Math.abs(a.vy); }
+    if (a.y > ch - a.size - 10) { a.y = ch - a.size - 10; a.vy = -Math.abs(a.vy); }
+
+    a.wobble += a.wobbleSpeed;
+    const rot = Math.sin(a.wobble) * 12 * a.rotDir;
+    const scaleX = a.vx < 0 ? -1 : 1;
+    const bounce = 1 + Math.abs(Math.sin(a.wobble * 2)) * 0.08;
+
+    a.el.style.left = Math.round(a.x) + 'px';
+    a.el.style.top = Math.round(a.y) + 'px';
+    a.img.style.transform = `scaleX(${scaleX}) rotate(${rot}deg) scaleY(${bounce})`;
+  }
+}
+
+animate();
+</script>
