@@ -135,6 +135,7 @@ th{color:var(--dim);font-weight:500;font-size:11px;letter-spacing:.08em}
     <div class="optrow"><span class="lab">관중 (없으면 렉이 줄어요)</span><div id="crowdSeg" class="seg"><button data-v="on">있음</button><button data-v="off">없음</button></div></div>
     <div class="optrow"><span class="lab">스니치 잡기 난이도 (빠르기·피하기·잡히는 거리 · AI 수색꾼도 똑같이 적용)</span><div id="sndSeg" class="seg"><button data-v="ve">아주 쉬움</button><button data-v="e">쉬움</button><button data-v="n">보통</button><button data-v="h">어려움</button><button data-v="vh">아주 어려움</button><button data-v="x10">아주x10 어려움</button><button data-v="x50">아주x50 어려움</button></div></div>
     <div class="optrow"><span class="lab">경기장 크기 (클수록 골대 사이가 멀어요)</span><div id="sizeSeg" class="seg"><button data-v="s">작게</button><button data-v="m">보통</button><button data-v="l">크게</button><button data-v="xl">아주 크게</button><button data-v="xxl">아주아주 크게</button></div></div>
+    <div class="optrow"><span class="lab">공 위치 표시 (화면의 S·Q 글자)</span><div id="mkSeg" class="seg"><button data-v="all">S·Q 모두 보이기</button><button data-v="s">S만</button><button data-v="q">Q만</button><button data-v="none">모두 숨기기</button></div></div>
     <div class="optrow"><span class="lab">비행 구역 (위로는 끝없이)</span><div id="boundSeg" class="seg"><button data-v="in">경기장 안만</button><button data-v="out">경기장 밖도 가능</button></div></div>
     <h2 id="oppTitle">상대 팀</h2>
     <div id="oppCard" style="display:grid;gap:8px">
@@ -364,6 +365,7 @@ if(S.crowd!=='off')S.crowd='on';
 if(S.bounds!=='out')S.bounds='in';
 if(!SIZES_K.includes(S.size))S.size='m';
 if(!SND[S.snd])S.snd='n';
+if(!['all','s','q','none'].includes(S.mk))S.mk='all';
 const fixSel=()=>{S.lg=S.lg.filter(id=>OPPS.some(o=>o.id===id));if(!OPPS.some(o=>o.id===S.opp))S.opp=OPPS[0].id;if(!OPPS.some(o=>o.id===S.ed))S.ed=OPPS[0].id;};
 fixSel();
 const save=()=>{try{localStorage.setItem('quidditch-setup-v1',JSON.stringify(S))}catch(e){}};
@@ -414,10 +416,12 @@ function renderSetup(){
   for(const b of $('boundSeg').children)b.classList.toggle('on',b.dataset.v===S.bounds);
   for(const b of $('sizeSeg').children)b.classList.toggle('on',b.dataset.v===S.size);
   for(const b of $('sndSeg').children)b.classList.toggle('on',b.dataset.v===S.snd);
+  for(const b of $('mkSeg').children)b.classList.toggle('on',b.dataset.v===S.mk);
   const op=OPPS.find(o=>o.id===S.opp);
   $('sumLine').innerHTML=`<b>${S.mode==='league'?`리그전 ${S.lg.length+1}팀`:'단판 vs '+esc(op?op.name:'')}</b><br>${POS[meRow().pos]} · ${S.view==='first'?'1인칭':'3인칭'} · ${broomOf(S.team.broom).name} · 관중 ${S.crowd==='off'?'없음':'있음'} · 경기장 ${({s:'작게',m:'보통',l:'크게',xl:'아주 크게',xxl:'아주아주 크게'})[S.size]} · 스니치 ${sndOf().nm}`;
 }
 $('modeSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.mode=b.dataset.v;save();renderSetup();}};
+$('mkSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.mk=b.dataset.v;save();renderSetup();}};
 $('sndSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.snd=b.dataset.v;save();renderSetup();}};
 $('sizeSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.size=b.dataset.v;save();renderSetup();}};
 $('boundSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.bounds=b.dataset.v;save();renderSetup();}};
@@ -1291,9 +1295,9 @@ function frame(now){
     camera.lookAt(tmp.copy(camera.position).add(f));camera.rotateZ((vmP.roll||0)*.45);camera.rotateX(clamp(-(vmP.acc||0)*.0012,-.04,.04));
     const k=me.stun>0?1:(vmP.shake||0);if(k>0){camera.rotateZ(Math.sin(G.t*29)*.05*k);camera.rotateX(Math.sin(G.t*23)*.04*k);}}
   else{const want=me.pos.clone().addScaledVector(f,-7.5);want.y+=2.6;if(want.y<.8)want.y=.8;camera.position.lerp(want,Math.min(1,dt*8));camera.lookAt(tmp.copy(me.pos).addScaledVector(f,8).add(tmp2.set(0,1.2,0)));}
-  marker($('mkQ'),G.Q.pos,G.Q.holder!==me&&(me.role==='C'||me.role==='K'));
+  marker($('mkQ'),G.Q.pos,(S.mk==='all'||S.mk==='q')&&G.Q.holder!==me&&(me.role==='C'||me.role==='K'));
   updateVM(dt,me);
-  marker($('mkS'),G.Sn.pos,G.snitchOut&&!G.snitchCaught&&(me.role==='S'||me.pos.distanceTo(G.Sn.pos)<30));
+  marker($('mkS'),G.Sn.pos,(S.mk==='all'||S.mk==='s')&&G.snitchOut&&!G.snitchCaught&&(me.role==='S'||me.pos.distanceTo(G.Sn.pos)<30));
   updateCrowd(dt,now/1000);
   updateHUD();
   renderer.render(scene,camera);
